@@ -5,6 +5,9 @@ the patch modules tools/mgbg_*.py.
 
 Each module exposes PATCHES = [(archive, entry, fn)], fn(bytes) -> bytes
 on the decompressed entry. Patches for one entry run in module-name order.
+A module may also expose CHECKS = [fn(bytes) -> [str]]. Every check runs on
+every decompressed entry of every MGBG archive after patching, patched or
+not; an archive with a message is not written and the build fails.
 Every patched entry is recompressed with lz.py. An entry that still fits
 its slot (to the next 0x800-aligned entry offset) stays in place; if one
 grows past its slot, the entries after it move down (0x800 aligned) and the
@@ -29,14 +32,16 @@ def modules():
     for p in sorted(glob.glob(os.path.join(here, 'mgbg_*.py'))):
         yield importlib.import_module(os.path.basename(p)[:-3])
 
-def rebuild(name, fns):
-    """fns: entry -> [fn]. Returns (archive bytes, report lines)."""
+def rebuild(name, fns, checks=()):
+    """fns: entry -> [fn]. Returns (archive bytes, report lines, check
+    messages)."""
     orig = open(SRC + name, 'rb').read()
     toc = arc.toc(orig)
     alloc = (len(orig) + 0x7ff) // 0x800 * 0x800
-    blobs = []; moved = False; notes = []
+    blobs = []; moved = False; notes = []; bad = []
     for i, (o, s) in enumerate(toc):
         blob = orig[o:o + s]
+        new = None
         if i in fns:
             data = lz.decompress(blob)[0]
             new = data
@@ -44,6 +49,9 @@ def rebuild(name, fns):
             if new != data:
                 blob = lz.compress(new, name=name)
                 assert lz.decompress(blob)[0] == new
+        if checks:
+            if new is None: new = lz.decompress(blob)[0]
+            bad += [f'{name} entry {i}: {m}' for c in checks for m in c(new)]
         slot = (toc[i + 1][0] if i + 1 < len(toc) else len(orig)) - o
         if len(blob) > slot:
             moved = True; notes.append(f'entry {i}: {len(blob)} > slot {slot}, later entries move')
@@ -63,17 +71,24 @@ def rebuild(name, fns):
         if len(out) > alloc:
             raise SystemExit(f'{name}: {len(out)} bytes > disc allocation {alloc}')
         out += bytes(len(orig) - len(out)) if len(out) < len(orig) else b''
-    return bytes(out), notes
+    return bytes(out), notes, bad
 
 def main(dry=False):
-    reg = {}
+    reg = {}; checks = []; failed = []
     for m in modules():
         for a, i, fn in m.PATCHES: reg.setdefault(a, {}).setdefault(i, []).append(fn)
-    for name in sorted(reg):
-        data, notes = rebuild(name, reg[name])
-        print(f'{name}: {len(reg[name])} entries patched, {len(data)} bytes'
-              + ''.join(f'\n  {n}' for n in notes))
-        if not dry: open(OUT + name, 'wb').write(data)
+        checks += getattr(m, 'CHECKS', [])
+    names = set(reg) | {os.path.basename(p) for p in glob.glob(SRC + 'MGBG*')}
+    for name in sorted(names):
+        fns = reg.get(name, {})
+        data, notes, bad = rebuild(name, fns, checks)
+        print(f'{name}: {len(fns)} entries patched, {len(data)} bytes'
+              + ''.join(f'\n  {n}' for n in notes), flush=True)
+        failed += bad
+        if fns and not bad and not dry: open(OUT + name, 'wb').write(data)
+    if failed:
+        raise SystemExit('build_mgbg: checks failed, archives not written:\n  '
+                         + '\n  '.join(failed))
 
 if __name__ == '__main__':
     main('--dry' in sys.argv)

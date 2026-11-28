@@ -8,6 +8,6 @@ sv_title: Natsu's|Service Ace
 sv_tag: Learn the high-score panels|and serve on target!
 sp_title: Showdown!|Blazing Sprint
 sp_tag: Don't just mash away!|Time your speed bursts!
-dd_tag: Use rhythm and memory|to steal her heart!
+dd_tag: Use rhythm and memory|to steal their heart!
 practice_stamp: PRACTICE
 practice_tag: Good attitude!|Practice hard so you|don't blow it!

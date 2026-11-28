@@ -39,8 +39,7 @@ path.
 
 LaMa output also depends on the GPU, driver and torch version. A build on
 another setup can differ from the release image in a few pixels of these
-graphics. The v1.0 release was built with torch 2.15 on CUDA and OpenCV
-5.1.
+graphics. The releases were built with torch 2.15 on CUDA and OpenCV 5.1.
 
 ## Build
 

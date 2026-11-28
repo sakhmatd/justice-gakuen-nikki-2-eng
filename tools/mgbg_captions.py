@@ -21,11 +21,12 @@ picture ends at row 219). The EN line is drawn fresh, centred on the strip
 mapped to the neutral greys of each picture's own CLUT. CLUT and header
 stay unchanged.
 
-81 of the 84 location TIMs have 1-65 byte-identical copies (969 in all)
-in the MGBG?nn archives, at several offsets in bundle entries (COPIES);
-000, 039 and 064 are only in MGBG.TZZ. The patcher scans
+81 of the 84 location TIMs have 1-65 byte-identical copies (973 in all)
+in 656 entries of the MGBG?nn archives, at several offsets in bundle
+entries (COPIES); 000, 039 and 064 are only in MGBG.TZZ. The patcher scans
 an entry for TIM headers and replaces every TIM whose bytes equal an
-original location TIM.
+original location TIM. build_mgbg.py runs CHECKS on every entry of every
+archive and fails if an original location TIM is left.
 
 Usage: python3 tools/mgbg_captions.py [--png DIR]  previews only.
 """
@@ -139,8 +140,8 @@ COPIES = {
     'T0D': '0x2 1x2 2x2 3x2 4x2',
     'T0F': '0 1 2 3x2 4x2',
     'T10': '0x2 1x2 2x2 3x2 4x2',
-    'T11': '0 1 2 3x2',
-    'T12': '1x3 2x2 3x2 4x2',
+    'T11': '0 1 2 3x2 4x2',
+    'T12': '0x2 1x3 2x2 3x2 4x2',
     'T13': '0 1 2 3x2 4x2',
 }
 
@@ -274,6 +275,17 @@ def patch_entry(data, expect):
             o = d.find(HDR, o + 4)
     assert n == expect, f'mgbg_captions: {n} location TIMs, expected {expect}'
     return bytes(d)
+
+def leftover(data):
+    """-> one message per original location TIM in an entry."""
+    out = []; o = data.find(HDR)
+    while o >= 0:
+        e = by_hash().get(hashlib.md5(data[o:o + TIM_LEN]).digest())
+        if e is not None: out.append(f'original location TIM {e:03d} at 0x{o:x}')
+        o = data.find(HDR, o + 4)
+    return out
+
+CHECKS = [leftover]
 
 def patcher(expect):
     return lambda data: patch_entry(data, expect)

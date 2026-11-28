@@ -151,7 +151,14 @@ TOOLS = {'bps': 'Flips, Rom Patcher JS (in a browser) or apply_patch.py',
          'ppf': 'PPF-O-Matic, apply_patch.py, or emulators that load PPF'}
 
 # Release notes per version, appended to README.txt.
-CHANGES = {}
+CHANGES = {'v1.2': """\
+- The Dance minigame title card reads "Use rhythm and memory to steal
+  their heart!" for both leads.
+- Four location pictures that still had Japanese captions (the
+  riverbank, the park and two of the home) have English captions.
+- The title screen credit moved up beside the logo, where overscan
+  does not cut it off.
+"""}
 
 
 def digest(path, algo='sha1'):
@@ -191,7 +198,7 @@ def main():
             os.remove(tmp)
     info = dict(ver=ver, size=os.path.getsize(ORIG), crc=apply_patch.crc32_file(ORIG),
                 sha=digest(ORIG), md5=digest(ORIG, 'md5'), pcrc=want, psha=digest(patched),
-                changes=f'\nChanges in {ver}\n----------------\n' + CHANGES[ver] if ver in CHANGES else '')
+                changes=f'\nChanges in {ver}\n{"-" * len("Changes in " + ver)}\n' + CHANGES[ver] if ver in CHANGES else '')
     for fmt, other in (('bps', 'ppf'), ('ppf', 'bps')):
         sub_name = f'{name}-{fmt}'
         out = os.path.join(dist, sub_name)
